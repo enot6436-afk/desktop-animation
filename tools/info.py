@@ -237,6 +237,35 @@ def gpu_facts():
     return None
 
 
+def cpu_temp():
+    """CPU package/CCD temperature in °C, or None when there is no sensor."""
+    # Only drivers that really belong to the CPU. acpitz and the board's
+    # gigabyte_wmi report unrelated zones, so they are deliberately ignored.
+    drivers = ("k10temp", "coretemp", "zenpower", "cpu_thermal",
+               "soc_thermal")
+    values = []
+    for hwmon in sorted(Path("/sys/class/hwmon").glob("hwmon*")):
+        name = read(hwmon / "name", "").strip().lower()
+        if name not in drivers:
+            continue
+        for sensor in sorted(hwmon.glob("temp*_input")):
+            raw = read(sensor, "")
+            if raw.isdigit():
+                values.append(int(raw) / 1000)
+    if values:
+        # Package plus the CCDs: the hottest one is what throttling sees.
+        return max(values)
+    # Older kernels expose the package sensor only through thermal zones.
+    for zone in sorted(Path("/sys/class/thermal").glob("thermal_zone*")):
+        kind = read(zone / "type", "").strip().lower()
+        if kind not in ("x86_pkg_temp", "cpu-thermal", "cpu_thermal"):
+            continue
+        raw = read(zone / "temp", "")
+        if raw.lstrip("-").isdigit():
+            return int(raw) / 1000
+    return None
+
+
 def topic_system():
     cpu_model = "неизвестно"
     logical = 0
@@ -261,6 +290,7 @@ def topic_system():
     swap_used = max(0, swap_total - mem.get("SwapFree", 0))
 
     gpu = gpu_facts()
+    cpu_degrees = cpu_temp()
     uptime = float(read("/proc/uptime", "0").split()[0] or 0)
     session_type = os.environ.get("XDG_SESSION_TYPE", "").lower()
     wm = run(["ryoku", "wm", "status"])
@@ -285,6 +315,9 @@ def topic_system():
         section("Компьютер", [
             row("Процессор", cpu_model,
                 f"{physical} ядер · {logical} потоков"),
+            row("Температура ЦП",
+                f"{cpu_degrees:.0f} °C" if cpu_degrees is not None else "датчика нет",
+                "пакет и ядра, максимум" if cpu_degrees is not None else ""),
             row("Память", f"{fmt_gib(used_ram)} из {fmt_gib(total_ram)}",
                 f"занято {used_ram * 100 // max(total_ram, 1)}% · свободно {fmt_gib(avail_ram)}"),
             row("Нагрузка", " / ".join(load) if load else "—",
