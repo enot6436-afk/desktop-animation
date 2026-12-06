@@ -71,7 +71,7 @@ Hyprland и Quickshell.
 - Ollama — только для кнопки «Спросить».
 
 ```bash
-git clone <адрес-репозитория> ~/Desktop_animation
+git clone https://github.com/enot6436-afk/desktop-animation ~/Desktop_animation
 cd ~/Desktop_animation
 ./start.sh
 ```
@@ -273,5 +273,4 @@ docs/                  архитектура, план, контракт арт
 
 ## Лицензия
 
-Пока не выбрана. До публикации на GitHub нужно добавить `LICENSE`; это
-отмечено в [плане](docs/ROADMAP.md).
+MIT. См. [LICENSE](LICENSE).
