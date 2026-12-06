@@ -1,9 +1,19 @@
+<div align="center">
+
 # Desktop Animation
 
 Живой компаньон на рабочем столе: светящийся сигил в углу экрана, который
 раскрывается веером быстрых действий. Нарисован целиком на QML, красится
 палитрой Ryoku с обоев, не запускает модель без спроса и не трогает чужие
 конфиги без подтверждения.
+
+[![Лицензия: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Quickshell](https://img.shields.io/badge/Quickshell-QML-blue.svg)](https://quickshell.org)
+[![Wayland](https://img.shields.io/badge/Wayland-Hyprland-blue.svg)](https://hyprland.org)
+
+<img src="docs/preview.png" width="440" alt="Сигил и веер действий">
+
+</div>
 
 Проект самостоятельный: это отдельный конфиг Quickshell, а не плагин Ryoku.
 Его можно склонировать в любую папку и запустить на любой машине с Ryoku,
