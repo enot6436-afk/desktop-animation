@@ -20,39 +20,17 @@ PanelWindow {
     // into the layout.
     property int outputCount: 1
 
-    // Shared live keyboard state. The badge appears only when there really is
-    // more than one layout to switch between.
+    // Shared live keyboard state. The language entry in the fan appears only
+    // when there really is more than one layout to switch between.
     property var layoutState: null
 
     readonly property bool layoutUsable: win.layoutState !== null
         && win.layoutState.usable
-    // The badge sits just below-left of the orb, clear of the fan arc.
-    readonly property real badgeW: Math.max(42, 56 * win.k)
-    readonly property real badgeH: Math.max(20, 26 * win.k)
-    readonly property real badgeX: win.hubX - 152 * win.k
-    readonly property real badgeY: win.hubY + 34 * win.k
-
-    // Short caption after a switch, so the exact command is never hidden.
-    property bool toastVisible: false
-    property string toastText: ""
-    property bool toastError: false
-    readonly property real toastW: Math.max(160, Math.min(320 * win.k,
-        win.badgeX - 24))
-
-    function showToast(text, isError) {
-        win.toastText = text
-        win.toastError = isError
-        win.toastVisible = true
-        toastTimer.restart()
-    }
 
     Connections {
         target: win.layoutState
-        function onSwitched(command, name) {
-            win.showToast("Раскладка: " + name + "\n" + command, false)
-        }
         function onFailed(message) {
-            win.showToast("Не получилось: " + message, true)
+            console.log("[layout] switch failed: " + message)
         }
     }
 
@@ -145,12 +123,6 @@ PanelWindow {
             y: win.hubY - 178 * win.k
             width: fan.progress > 0.05 ? 240 * win.k : 0
             height: fan.progress > 0.05 ? 240 * win.k : 0
-        }
-        Region {
-            x: win.badgeX
-            y: win.badgeY
-            width: win.layoutUsable ? win.badgeW : 0
-            height: win.layoutUsable ? win.badgeH : 0
         }
     }
 
@@ -400,6 +372,11 @@ PanelWindow {
         // get a balanced fan instead of a gap or a fixed layout.
         readonly property var buttons: {
             const defs = []
+            // The language entry goes first, so it sits at the bottom of the
+            // arc right before "Мониторы". The circle shows the current code;
+            // it has no caption of its own.
+            if (win.layoutUsable)
+                defs.push({ actionId: "layoutNext", text: true })
             if (win.outputCount > 1)
                 defs.push({ actionId: "monitors", label: "Мониторы", glyph: "monitor" })
             defs.push({ actionId: "layout", label: "Раскладка", glyph: "layout" })
@@ -453,19 +430,34 @@ PanelWindow {
 
                 Glyph {
                     anchors.centerIn: parent
+                    visible: !button.modelData.text
                     width: Math.max(18, 24 * win.k)
                     height: Math.max(18, 24 * win.k)
-                    kind: button.modelData.glyph
+                    kind: button.modelData.glyph || ""
                     tint: button.accent
                         ? win.theme.color("onPrimaryContainer")
                         : win.theme.color("onSurface")
                 }
 
                 Text {
+                    anchors.centerIn: parent
+                    visible: button.modelData.text === true
+                    text: win.layoutState ? win.layoutState.activeCode : ""
+                    color: button.accent
+                        ? win.theme.color("onPrimaryContainer")
+                        : win.theme.color("onSurface")
+                    font.family: win.theme.fontFamily
+                    font.pixelSize: Math.max(10, Math.round(win.theme.fontPixelSize * 0.86))
+                    font.weight: Font.DemiBold
+                    font.letterSpacing: 0.5
+                }
+
+                Text {
                     anchors.right: parent.left
                     anchors.rightMargin: Math.max(6, 10 * win.k)
                     anchors.verticalCenter: parent.verticalCenter
-                    text: button.modelData.label
+                    visible: !button.modelData.text
+                    text: button.modelData.label || ""
                     color: win.theme.color("onSurfaceVariant")
                     font.family: win.theme.fontFamily
                     font.pixelSize: Math.max(10, Math.round(win.theme.fontPixelSize * 0.82))
@@ -479,6 +471,14 @@ PanelWindow {
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
                         const id = button.modelData.actionId
+                        // Language is a live session state, not a one-shot
+                        // action: keep the fan open so the code in the chip
+                        // changes in place and another click cycles again.
+                        if (id === "layoutNext") {
+                            if (win.layoutState)
+                                win.layoutState.next()
+                            return
+                        }
                         fan.close()
                         if (id === "input")
                             win.inputRequested()
@@ -488,91 +488,5 @@ PanelWindow {
                 }
             }
         }
-    }
-
-    // --- layout badge ------------------------------------------------------
-
-    // One click = next layout, no panel and no confirmation: it is the same
-    // session change as Alt+Shift, not a config edit. The exact command is
-    // shown in the caption right after the switch.
-    Item {
-        id: badge
-        visible: win.layoutUsable
-        x: win.badgeX
-        y: win.badgeY
-        width: win.badgeW
-        height: win.badgeH
-
-        Rectangle {
-            anchors.fill: parent
-            radius: height / 2
-            color: win.theme.alpha("surfaceContainerHigh",
-                badgeMouse.containsMouse ? 0.98 : 0.86)
-            border.width: 1
-            border.color: win.theme.alpha("outlineVariant", 0.9)
-
-            Text {
-                anchors.centerIn: parent
-                text: win.layoutState ? win.layoutState.activeCode : ""
-                color: badgeMouse.containsMouse
-                    ? win.theme.color("primary")
-                    : win.theme.alpha("onSurfaceVariant", 0.92)
-                font.family: win.theme.fontFamily
-                font.pixelSize: Math.max(9, Math.round(win.theme.fontPixelSize * 0.78))
-                font.weight: Font.DemiBold
-                font.letterSpacing: 0.5
-            }
-        }
-
-        MouseArea {
-            id: badgeMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: win.layoutState.next()
-        }
-    }
-
-    // --- switch caption ----------------------------------------------------
-
-    Rectangle {
-        id: toast
-        visible: win.toastVisible
-        x: 12
-        y: Math.max(8, win.badgeY - toast.height - 8)
-        width: win.toastW
-        height: toastLabel.implicitHeight + 14
-        radius: win.theme.cornerRadius
-        color: win.theme.alpha("surfaceContainer", 0.96)
-        border.width: 1
-        border.color: win.theme.alpha(win.toastError ? "error" : "outlineVariant", 0.9)
-        opacity: win.toastVisible ? 1 : 0
-
-        Behavior on opacity {
-            NumberAnimation { duration: 160; easing.type: Easing.OutQuad }
-        }
-
-        Text {
-            id: toastLabel
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.leftMargin: 8
-            anchors.rightMargin: 8
-            text: win.toastText
-            color: win.toastError
-                ? win.theme.color("error")
-                : win.theme.alpha("onSurfaceVariant", 0.94)
-            wrapMode: Text.WrapAnywhere
-            font.family: win.theme.fontFamily
-            font.pixelSize: Math.max(8, Math.round(win.theme.fontPixelSize * 0.7))
-        }
-    }
-
-    Timer {
-        id: toastTimer
-        interval: 3200
-        repeat: false
-        onTriggered: win.toastVisible = false
     }
 }
