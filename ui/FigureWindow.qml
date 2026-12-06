@@ -107,9 +107,9 @@ PanelWindow {
     implicitWidth: win.canvas
     implicitHeight: win.canvas
 
-    // Input only where the figure and its open fan actually are. The mask also
-    // clips painting? No: painting stays free, input is what is clipped, so
-    // the fan's labels stay visible outside the clickable circles.
+    // Input only where the figure and its open fan actually are. Painting stays
+    // free, input is what is clipped, so the fan keeps working even where its
+    // glow spills outside the clickable circles.
     mask: Region {
         Region {
             shape: RegionShape.Ellipse
@@ -369,7 +369,8 @@ PanelWindow {
         // Built from what is actually available: the monitor button appears
         // only when there is more than one output, and the remaining buttons
         // spread evenly over the same 99-degree arc. 1, 2, 3, 4+ screens all
-        // get a balanced fan instead of a gap or a fixed layout.
+        // get a balanced fan instead of a gap or a fixed layout. Buttons are
+        // icon-only: no captions are drawn.
         readonly property var buttons: {
             const defs = []
             // The language entry goes first, so it sits at the bottom of the
@@ -378,10 +379,10 @@ PanelWindow {
             if (win.layoutUsable)
                 defs.push({ actionId: "layoutNext", text: true })
             if (win.outputCount > 1)
-                defs.push({ actionId: "monitors", label: "Мониторы", glyph: "monitor" })
-            defs.push({ actionId: "layout", label: "Раскладка", glyph: "layout" })
-            defs.push({ actionId: "system", label: "Система", glyph: "system" })
-            defs.push({ actionId: "input", label: "Спросить", glyph: "chat" })
+                defs.push({ actionId: "monitors", glyph: "monitor" })
+            defs.push({ actionId: "layout", glyph: "layout" })
+            defs.push({ actionId: "system", glyph: "system" })
+            defs.push({ actionId: "input", glyph: "chat" })
             const start = 180
             const end = 279
             const step = defs.length > 1 ? (end - start) / (defs.length - 1) : 0
@@ -450,18 +451,6 @@ PanelWindow {
                     font.pixelSize: Math.max(10, Math.round(win.theme.fontPixelSize * 0.86))
                     font.weight: Font.DemiBold
                     font.letterSpacing: 0.5
-                }
-
-                Text {
-                    anchors.right: parent.left
-                    anchors.rightMargin: Math.max(6, 10 * win.k)
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: !button.modelData.text
-                    text: button.modelData.label || ""
-                    color: win.theme.color("onSurfaceVariant")
-                    font.family: win.theme.fontFamily
-                    font.pixelSize: Math.max(10, Math.round(win.theme.fontPixelSize * 0.82))
-                    font.weight: Font.Medium
                 }
 
                 MouseArea {
