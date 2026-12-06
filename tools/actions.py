@@ -75,6 +75,15 @@ def layout_name(code):
     return LAYOUT_NAMES.get(code.split("-")[0], code)
 
 
+def is_real_keyboard(name):
+    """Hyprland lists media/power nodes as keyboards; they never type."""
+    name = str(name or "")
+    if not name or name.startswith("power-button"):
+        return False
+    return not (name.endswith("-system-control")
+                or name.endswith("-consumer-control"))
+
+
 def keyboard_json():
     """The main keyboard as Hyprland reports it, or None without Hyprland."""
     try:
@@ -90,10 +99,10 @@ def keyboard_json():
     boards = data.get("keyboards") if isinstance(data, dict) else None
     if not isinstance(boards, list):
         return None
-    main = next((b for b in boards if b.get("main")), None)
+    main = next((b for b in boards if b.get("main")
+                 and is_real_keyboard(b.get("name"))), None)
     if main is None:
-        usable = [b for b in boards
-                  if not str(b.get("name", "")).startswith("power-button")]
+        usable = [b for b in boards if is_real_keyboard(b.get("name"))]
         main = usable[0] if usable else None
     return main
 

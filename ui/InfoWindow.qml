@@ -21,6 +21,7 @@ PanelWindow {
     signal dismissed()
     signal refreshRequested()
     signal aboutToDisable(string outputName)
+    signal layoutSwitchRequested(int index)
 
     // Confirmation flow. Only one of these stages is visible at a time.
     property var plan: null
@@ -615,7 +616,18 @@ PanelWindow {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: win.runPlan(modelData.id)
+                        onClicked: {
+                            const id = String(modelData.id)
+                            const parts = id.split(":")
+                            // Layout switching is instant, like Alt+Shift:
+                            // no command overlay, no extra click. Everything
+                            // that edits a file still goes through runPlan().
+                            if (parts.length === 2 && parts[0] === "layout") {
+                                win.layoutSwitchRequested(parseInt(parts[1]))
+                                return
+                            }
+                            win.runPlan(id)
+                        }
                     }
                 }
             }

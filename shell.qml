@@ -140,6 +140,26 @@ ShellRoot {
         id: brainClient
     }
 
+    // Live keyboard layout. One instance feeds every figure's badge and the
+    // quick-switch buttons in the layout panel.
+    LayoutState {
+        id: keyLayout
+    }
+
+    Connections {
+        target: keyLayout
+        function onSwitched(command, name) {
+            if (root.infoOpen && root.infoTopic === "layout")
+                root.reloadInfo()
+        }
+    }
+
+    // Switching a layout is the same kind of action as Alt+Shift: it changes
+    // the session, not a file, so it does not need the confirmation overlay.
+    function switchLayout(index) {
+        keyLayout.switchTo(index)
+    }
+
     // One figure per enabled output. Variants is the Quickshell type for models
     // of windows; a Repeater only handles ordinary items. Disable a monitor in
     // Ryoku and its figure leaves with the output, enable it and it returns.
@@ -152,6 +172,7 @@ ShellRoot {
 
             theme: store
             targetScreen: modelData
+            layoutState: keyLayout
             outputCount: root.outputs.length
             panelOpen: root.inputOpen && root.inputScreen === modelData
             infoOpen: root.infoOpen && root.infoScreen === modelData
@@ -189,6 +210,24 @@ ShellRoot {
         onDismissed: root.closeInfo()
         onRefreshRequested: root.reloadInfo()
         onAboutToDisable: (name) => root.moveInfoAwayFrom(name)
+        onLayoutSwitchRequested: (index) => root.switchLayout(index)
+    }
+
+    // A click anywhere outside a panel closes it. One catcher per output, on
+    // the layer between normal windows and the panels.
+    Variants {
+        model: root.outputs
+
+        delegate: Scrim {
+            required property var modelData
+
+            targetScreen: modelData
+            opened: root.inputOpen || root.infoOpen
+            onClicked: {
+                root.closeInput()
+                root.closeInfo()
+            }
+        }
     }
 
     // The facts script is read-only and finishes in milliseconds. Keeping the
@@ -318,6 +357,27 @@ ShellRoot {
                     + " target=" + (list[i].targetScreen ? list[i].targetScreen.name : "none")
                     + "{" + list[i].statusText() + "}")
             return out.join(" || ")
+        }
+
+        function layoutInfo(): string {
+            return "ready=" + keyLayout.ready
+                + " usable=" + keyLayout.usable
+                + " device=" + keyLayout.device
+                + " codes=" + keyLayout.codes.join(",")
+                + " active=" + keyLayout.activeIndex
+                + " code=" + keyLayout.activeCode
+                + " keymap=" + keyLayout.keymap
+                + " busy=" + keyLayout.busy
+        }
+
+        function layoutNext(): string {
+            keyLayout.next()
+            return "busy=" + keyLayout.busy
+        }
+
+        function layoutTo(index: int): string {
+            root.switchLayout(index)
+            return "busy=" + keyLayout.busy
         }
 
         function kick(name: string): string {

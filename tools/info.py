@@ -180,6 +180,15 @@ def main_keyboard():
     return ""
 
 
+def is_real_keyboard(name):
+    """Hyprland lists media/power nodes as keyboards; they never type."""
+    name = str(name or "")
+    if not name or name.startswith("power-button"):
+        return False
+    return not (name.endswith("-system-control")
+                or name.endswith("-consumer-control"))
+
+
 def keyboard_json():
     """The main keyboard as Hyprland reports it in `hyprctl devices -j`."""
     raw = run(["hyprctl", "devices", "-j"])
@@ -190,10 +199,10 @@ def keyboard_json():
     boards = data.get("keyboards") if isinstance(data, dict) else None
     if not isinstance(boards, list):
         return None
-    main = next((b for b in boards if b.get("main")), None)
+    main = next((b for b in boards if b.get("main")
+                 and is_real_keyboard(b.get("name"))), None)
     if main is None:
-        usable = [b for b in boards
-                  if not str(b.get("name", "")).startswith("power-button")]
+        usable = [b for b in boards if is_real_keyboard(b.get("name"))]
         main = usable[0] if usable else None
     return main
 
@@ -531,18 +540,19 @@ def topic_layout():
                 continue
             actions.append({
                 "id": f"layout:{index}",
-                "label": f"Переключить на {name}",
+                "label": name,
                 "kind": "normal",
             })
 
     if len(names) <= 1:
         action_note = ("В системе одна раскладка — переключать нечего. "
-                       "Добавить вторую можно в Super+comma → Input.")
+                       "Добавить вторую: Super+comma → Input.")
     else:
         by_device = f" на клавиатуре «{device}»" if device else ""
-        action_note = ("Кнопка сначала покажет точную команду и спросит "
-                       f"подтверждение. Переключение сработает{by_device} и "
-                       "сразу отразится на вводе.")
+        action_note = ("Клик по языку переключает сразу, без подтверждения: "
+                       "это то же, что Alt+Shift, файлы не меняются. "
+                       f"Сработает{by_device}. Добавить или убрать язык: "
+                       "Super+comma → Input.")
 
     return {
         "title": "Раскладка",
@@ -556,6 +566,8 @@ def topic_layout():
                 row("Через интерфейс", "Super+comma → Input",
                     "страница Ryoku Hub"),
                 row("Командой", "hyprctl switchxkblayout", ""),
+                row("Изменить список", "Super+comma → Input",
+                    "добавить или убрать язык"),
             ]),
         ],
         "actions": actions,
