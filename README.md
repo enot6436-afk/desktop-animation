@@ -11,7 +11,12 @@
 [![Quickshell](https://img.shields.io/badge/Quickshell-QML-blue.svg)](https://quickshell.org)
 [![Wayland](https://img.shields.io/badge/Wayland-Hyprland-blue.svg)](https://hyprland.org)
 
-<img src="docs/preview.png" width="440" alt="Сигил и веер действий">
+<table>
+  <tr>
+    <td align="center"><img src="docs/preview.png" width="320" alt="Сигил в покое"><br><sub>В покое</sub></td>
+    <td align="center"><img src="docs/preview-fan.png" width="320" alt="Сигил с веером действий"><br><sub>Веер действий</sub></td>
+  </tr>
+</table>
 
 </div>
 
