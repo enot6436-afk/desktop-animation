@@ -20,6 +20,10 @@ PanelWindow {
     // into the layout.
     property int outputCount: 1
 
+    // The local model is working right now. The figure uses it as one more
+    // mood: a slightly faster, brighter core while the answer streams.
+    property bool busy: false
+
     // Shared live keyboard state. The language entry in the fan appears only
     // when there really is more than one layout to switch between.
     property var layoutState: null
@@ -61,12 +65,29 @@ PanelWindow {
     }
 
     // 24 fps at idle, 30 while the pointer or a panel is on it.
-    readonly property int fps: (fan.progress > 0.01 || win.anyPanelOpen || orbMouse.containsMouse) ? 30 : 24
+    readonly property int fps: (fan.progress > 0.01 || win.anyPanelOpen
+        || orbMouse.containsMouse || win.busy) ? 30 : 24
     readonly property bool animating: win.visible && win.targetScreen !== null && !win.fullscreenHere
     readonly property real breath: Math.sin(win.breathPhase * Math.PI * 2)
-    // Slow enough to read as alive, not busy: one breath ~4.2 s, one turn ~18 s.
+    // Slow enough to read as alive, not busy: one breath ~4.2 s, one turn ~34 s.
     property real breathPhase: 0
     property real spin: 0
+
+    // Pointer over the figure or the fan open: rings brighten, dust drifts a
+    // little faster, the whole instrument "wakes up". Animated so it is a
+    // mood change, not a switch.
+    property real wake: (orbMouse.containsMouse || fan.progress > 0.01
+        || win.busy) ? 1 : 0
+    Behavior on wake {
+        NumberAnimation { duration: 380; easing.type: Easing.OutCubic }
+    }
+
+    // One-shot halo that leaves the hub when the fan unfolds.
+    property real pulse: 0
+
+    // Ambient radar wave, independent of the fan pulse. Slow, quiet, and the
+    // only thing that happens on its own while the desktop is idle.
+    property real ping: 0
 
     // The figure is drawn on a 600x600 canvas. On smaller outputs the canvas
     // shrinks so the companion does not eat a laptop screen; k scales the
@@ -78,8 +99,8 @@ PanelWindow {
         return Math.max(320, Math.min(600, Math.round(edge * 0.56)))
     }
     readonly property real k: win.canvas / 600
-    readonly property real hubX: win.canvas - 104 * win.k
-    readonly property real hubY: win.canvas - 104 * win.k
+    readonly property real hubX: win.canvas - 110 * win.k
+    readonly property real hubY: win.canvas - 110 * win.k
 
     // A layer surface created in the same instant the output appears can stay
     // empty forever: Quickshell builds the surface before the screen is ready,
@@ -113,16 +134,16 @@ PanelWindow {
     mask: Region {
         Region {
             shape: RegionShape.Ellipse
-            x: win.hubX - 80 * win.k
-            y: win.hubY - 80 * win.k
-            width: 160 * win.k
-            height: 160 * win.k
+            x: win.hubX - 118 * win.k
+            y: win.hubY - 118 * win.k
+            width: 236 * win.k
+            height: 236 * win.k
         }
         Region {
-            x: win.hubX - 178 * win.k
-            y: win.hubY - 178 * win.k
-            width: fan.progress > 0.05 ? 240 * win.k : 0
-            height: fan.progress > 0.05 ? 240 * win.k : 0
+            x: win.hubX - 205 * win.k
+            y: win.hubY - 205 * win.k
+            width: fan.progress > 0.05 ? 260 * win.k : 0
+            height: fan.progress > 0.05 ? 260 * win.k : 0
         }
     }
 
@@ -184,7 +205,41 @@ PanelWindow {
         running: win.animating
         onTriggered: {
             win.breathPhase = (win.breathPhase + 1.0 / (win.fps * 4.2)) % 1
-            win.spin = (win.spin + (360.0 / 18.0) / win.fps) % 360
+            // One turn in 34 s at rest, ~18 s when awake. Speeding up the
+            // single accumulator keeps every orbit in phase, so nothing snaps.
+            const speed = 360.0 / 34.0 * (1 + 0.85 * win.wake)
+            win.spin = (win.spin + speed / win.fps) % 360
+        }
+    }
+
+    NumberAnimation {
+        id: pulseAnim
+        target: win
+        property: "pulse"
+        from: 0
+        to: 1
+        duration: 640
+        easing.type: Easing.OutCubic
+    }
+
+    NumberAnimation {
+        id: pingAnim
+        target: win
+        property: "ping"
+        from: 0
+        to: 1
+        duration: 2600
+        easing.type: Easing.OutQuad
+    }
+
+    Timer {
+        interval: 9000
+        repeat: true
+        running: win.animating
+        triggeredOnStart: true
+        onTriggered: {
+            win.ping = 0
+            pingAnim.restart()
         }
     }
 
@@ -192,135 +247,29 @@ PanelWindow {
 
     Item {
         id: cluster
-        x: win.hubX - 80
-        y: win.hubY - 80
-        width: 160
-        height: 160
+        // Design box: 240x240 at the hub. `scale` shrinks it to the output,
+        // and the same 240-grid is what docs/ART.md describes for custom art.
+        width: 240
+        height: 240
+        x: win.hubX - width / 2
+        y: win.hubY - height / 2
         transformOrigin: Item.Center
 
         property real press: 0
-        scale: win.k + cluster.press * 0.05 * win.k
+        scale: win.k * (1 + cluster.press * 0.05)
         Behavior on scale {
             NumberAnimation { duration: 130; easing.type: Easing.OutQuad }
         }
 
-        // Soft halos, animated by opacity only, so no shape is re-tessellated.
-        Item {
-            anchors.centerIn: parent
-            width: 236
-            height: 236
-            opacity: 0.62 + 0.20 * (win.breath * 0.5 + 0.5)
-
-            Rectangle {
-                anchors.centerIn: parent
-                width: 236
-                height: 236
-                radius: 118
-                color: win.theme.alpha("primary", 0.05)
-            }
-            Rectangle {
-                anchors.centerIn: parent
-                width: 184
-                height: 184
-                radius: 92
-                color: win.theme.alpha("secondary", 0.07)
-            }
-        }
-
-        // Static hairline and a wide faint band on the palette's secondary.
-        Shape {
+        Sigil {
             anchors.fill: parent
-            preferredRendererType: Shape.CurveRenderer
-
-            ShapePath {
-                fillColor: "transparent"
-                strokeColor: win.theme.alpha("outlineVariant", 0.55)
-                strokeWidth: 1
-                PathAngleArc {
-                    centerX: 80; centerY: 80
-                    radiusX: 79; radiusY: 79
-                    startAngle: 0; sweepAngle: 360
-                }
-            }
-            ShapePath {
-                fillColor: "transparent"
-                strokeColor: win.theme.alpha("secondary", 0.18)
-                strokeWidth: 8
-                PathAngleArc {
-                    centerX: 80; centerY: 80
-                    radiusX: 67; radiusY: 67
-                    startAngle: 0; sweepAngle: 360
-                }
-            }
-        }
-
-        // Rotating comet; the only continuously transformed ring.
-        Item {
-            anchors.fill: parent
-            rotation: win.spin
-
-            Shape {
-                anchors.fill: parent
-                preferredRendererType: Shape.CurveRenderer
-                ShapePath {
-                    fillColor: "transparent"
-                    strokeColor: win.theme.alpha("primary", 0.92)
-                    strokeWidth: 2.6
-                    capStyle: ShapePath.RoundCap
-                    PathAngleArc {
-                        centerX: 80; centerY: 80
-                        radiusX: 74; radiusY: 74
-                        startAngle: -22; sweepAngle: 60
-                    }
-                }
-            }
-        }
-
-        // Radial core glow: one shape, generated once, scaled by breathing.
-        Shape {
-            anchors.centerIn: parent
-            width: 132
-            height: 132
-            scale: 1 + 0.045 * win.breath
-            preferredRendererType: Shape.CurveRenderer
-
-            ShapePath {
-                strokeColor: "transparent"
-                fillGradient: RadialGradient {
-                    centerX: 66; centerY: 66
-                    centerRadius: 8
-                    focalX: 66; focalY: 66
-                    focalRadius: 8
-
-                    GradientStop { position: 0.0; color: win.theme.alpha("primary", 0.95) }
-                    GradientStop { position: 0.38; color: win.theme.alpha("primary", 0.42) }
-                    GradientStop { position: 0.72; color: win.theme.alpha("secondary", 0.10) }
-                    GradientStop { position: 1.0; color: win.theme.alpha("primary", 0.0) }
-                }
-                startX: 66
-                startY: 66
-                PathAngleArc {
-                    centerX: 66; centerY: 66
-                    radiusX: 65; radiusY: 65
-                    startAngle: 0; sweepAngle: 360
-                }
-            }
-        }
-
-        Rectangle {
-            anchors.centerIn: parent
-            width: 34
-            height: 34
-            radius: 17
-            color: win.theme.alpha("primary", 0.95)
-            scale: 1 + 0.03 * win.breath
-        }
-        Rectangle {
-            anchors.centerIn: parent
-            width: 12
-            height: 12
-            radius: 6
-            color: win.theme.alpha("onPrimaryContainer", 0.92)
+            theme: win.theme
+            spin: win.spin
+            breath: win.breath
+            wake: win.wake
+            energy: win.busy ? 1 : 0
+            press: cluster.press
+            ping: win.ping
         }
 
         MouseArea {
@@ -333,10 +282,47 @@ PanelWindow {
             onReleased: cluster.press = 0
             onCanceled: cluster.press = 0
             onClicked: {
-                if (win.anyPanelOpen)
+                if (win.anyPanelOpen) {
                     win.dismissRequested()
-                else
+                } else {
                     fan.toggle()
+                    if (fan.opened) {
+                        win.pulse = 0
+                        pulseAnim.restart()
+                    }
+                }
+            }
+        }
+    }
+
+    // A single expanding halo on unfold. It is one short animation, not a
+    // loop, and it is invisible once it has run.
+    Shape {
+        anchors.fill: parent
+        visible: win.pulse > 0.001 && win.pulse < 0.999
+        opacity: 1 - win.pulse
+        preferredRendererType: Shape.CurveRenderer
+
+        ShapePath {
+            fillColor: "transparent"
+            strokeColor: win.theme.alpha("primary", 0.55)
+            strokeWidth: 1.6
+            PathAngleArc {
+                centerX: win.hubX; centerY: win.hubY
+                radiusX: (72 + 92 * win.pulse) * win.k
+                radiusY: (72 + 92 * win.pulse) * win.k
+                startAngle: 0; sweepAngle: 360
+            }
+        }
+        ShapePath {
+            fillColor: "transparent"
+            strokeColor: win.theme.alpha("secondary", 0.30)
+            strokeWidth: 1
+            PathAngleArc {
+                centerX: win.hubX; centerY: win.hubY
+                radiusX: (72 + 92 * Math.max(0, win.pulse - 0.14)) * win.k
+                radiusY: (72 + 92 * Math.max(0, win.pulse - 0.14)) * win.k
+                startAngle: 0; sweepAngle: 360
             }
         }
     }
@@ -394,15 +380,43 @@ PanelWindow {
             model: fan.buttons
 
             delegate: Item {
+                required property var modelData
+                width: 168 * win.k
+                height: 2
+                x: win.hubX
+                y: win.hubY - height / 2
+                rotation: modelData.angle
+                transformOrigin: Item.Left
+                opacity: 0.9 * fan.progress
+
+                Rectangle {
+                    x: 118 * win.k
+                    width: 30 * win.k
+                    height: 1.4
+                    y: (parent.height - height) / 2
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0.0; color: win.theme.alpha("primary", 0.0) }
+                        GradientStop { position: 0.5; color: win.theme.alpha("primary", 0.38) }
+                        GradientStop { position: 1.0; color: win.theme.alpha("primary", 0.0) }
+                    }
+                }
+            }
+        }
+
+        Repeater {
+            model: fan.buttons
+
+            delegate: Item {
                 id: button
                 required property var modelData
                 required property int index
 
                 readonly property real t: Math.max(0, Math.min(1, (fan.progress - button.index * 0.05) / 0.8))
                 readonly property real rad: button.modelData.angle * Math.PI / 180
-                readonly property real size: Math.max(34, 46 * win.k)
-                readonly property real cx: win.hubX + 138 * win.k * Math.cos(button.rad) * button.t
-                readonly property real cy: win.hubY + 138 * win.k * Math.sin(button.rad) * button.t
+                readonly property real size: Math.max(32, 46 * win.k)
+                readonly property real cx: win.hubX + 168 * win.k * Math.cos(button.rad) * button.t
+                readonly property real cy: win.hubY + 168 * win.k * Math.sin(button.rad) * button.t
                 readonly property bool accent: button.modelData.actionId === "input"
 
                 x: button.cx - button.size / 2
@@ -411,6 +425,21 @@ PanelWindow {
                 height: button.size
                 opacity: button.t
                 scale: 0.55 + 0.45 * button.t
+
+                // Hairline halo, so a resting button still reads as part of
+                // the instrument and lights up on hover.
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: parent.width + 10
+                    height: parent.width + 10
+                    radius: width / 2
+                    color: "transparent"
+                    border.width: 1
+                    border.color: hover.containsMouse
+                        ? win.theme.alpha("primary", 0.55)
+                        : win.theme.alpha("primary", 0.16)
+                    opacity: button.t
+                }
 
                 Rectangle {
                     anchors.fill: parent

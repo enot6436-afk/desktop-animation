@@ -174,6 +174,7 @@ ShellRoot {
             targetScreen: modelData
             layoutState: keyLayout
             outputCount: root.outputs.length
+            busy: brainClient.busy
             panelOpen: root.inputOpen && root.inputScreen === modelData
             infoOpen: root.infoOpen && root.infoScreen === modelData
 
