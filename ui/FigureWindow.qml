@@ -380,7 +380,6 @@ PanelWindow {
                 defs.push({ actionId: "layoutNext", text: true })
             if (win.outputCount > 1)
                 defs.push({ actionId: "monitors", glyph: "monitor" })
-            defs.push({ actionId: "layout", glyph: "layout" })
             defs.push({ actionId: "system", glyph: "system" })
             defs.push({ actionId: "input", glyph: "chat" })
             const start = 180

@@ -335,6 +335,36 @@ def topic_system():
     if disks:
         sections.append(section("Диски", disks))
 
+    # The fan has no separate layout entry: the code chip switches languages,
+    # and the facts that matter (list + current) live here, together with the
+    # one-time "where to add a language" hint. Both come from Hyprland, so the
+    # list is whatever the machine really has.
+    board = keyboard_json()
+    if board:
+        codes = [c.strip() for c in str(board.get("layout") or "").split(",")
+                 if c.strip()]
+    else:
+        codes = [c.strip() for c in hypr_option("kb_layout").split(",")
+                 if c.strip()]
+    names = [layout_name(c) for c in codes]
+    active = ""
+    if board:
+        try:
+            index = int(board.get("active_layout_index"))
+        except (TypeError, ValueError):
+            index = -1
+        if 0 <= index < len(names):
+            active = names[index]
+        if not active:
+            active = str(board.get("active_keymap") or "")
+    if names:
+        sections.append(section("Клавиатура", [
+            row("Раскладки", ", ".join(names),
+                f"сейчас: {active}" if active else ""),
+            row("Добавить или убрать", "Super+comma → Input",
+                "список языков настраивается в Ryoku"),
+        ]))
+
     sections.append(section("Система", [
         row("Ядро", platform.release()),
         row("Сессия", session or "—"),
